@@ -26,14 +26,29 @@ class DockService : AccessibilityService(), SharedPreferences.OnSharedPreference
     private var dock: LinearLayout? = null
     private var visible = false
     private var lastPackage: String? = null
-    private var keyboards: Set<String> = emptySet()
+    private var launchable: Set<String> = emptySet()
+    private var home: String? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * Second look shortly after a change: the package of the window that is really active now. Catches the
+     * case where going home produces events only from One UI Home and none from the default launcher.
+     */
+    private val recheck = Runnable {
+        val pkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (pkg != null && pkg != lastPackage) { lastPackage = pkg; update() }
+    }
 
     override fun onServiceConnected() {
         prefs = DockPrefs(this)
         apps = Apps(this)
         wm = getSystemService(WindowManager::class.java)
-        keyboards = apps.keyboards()
+        refreshApps()
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
+        registerReceiver(packages, android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }, RECEIVER_EXPORTED)
         build()
         lastPackage = apps.homePackage()
         update()
@@ -44,6 +59,18 @@ class DockService : AccessibilityService(), SharedPreferences.OnSharedPreference
         val pkg = event.packageName?.toString() ?: return
         lastPackage = pkg
         update()
+        handler.removeCallbacks(recheck)
+        handler.postDelayed(recheck, 400)
+    }
+
+    /** Installs, removes and a changed default launcher (shows up as a package change). */
+    private val packages = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) { refreshApps(); build(); update() }
+    }
+
+    private fun refreshApps() {
+        launchable = apps.launchablePackages()
+        home = apps.homePackage()
     }
 
     override fun onInterrupt() = Unit
@@ -55,12 +82,15 @@ class DockService : AccessibilityService(), SharedPreferences.OnSharedPreference
     }
 
     override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
+        refreshApps()
         build()
         update()
     }
 
     override fun onDestroy() {
         if (::prefs.isInitialized) prefs.sp.unregisterOnSharedPreferenceChangeListener(this)
+        handler.removeCallbacks(recheck)
+        runCatching { unregisterReceiver(packages) }
         removeDock()
         super.onDestroy()
     }
@@ -69,7 +99,7 @@ class DockService : AccessibilityService(), SharedPreferences.OnSharedPreference
 
     private fun update() {
         val show = DockLogic.visibleAfter(
-            current = visible, pkg = lastPackage, homePackage = apps.homePackage(), keyboards = keyboards,
+            current = visible, pkg = lastPackage, homePackage = home, launchable = launchable,
             onlyHome = prefs.onlyHome, onlyUnfolded = prefs.onlyUnfolded, unfolded = unfolded(),
         ) && prefs.apps.isNotEmpty()
         if (show == visible) return

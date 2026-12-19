@@ -8,19 +8,22 @@ import org.junit.Test
 class DockLogicTest {
     private val home = "ginlemon.flowerfree"
     private fun v(current: Boolean, pkg: String?, onlyHome: Boolean = true, onlyUnfolded: Boolean = true, unfolded: Boolean = true) =
-        DockLogic.visibleAfter(current, pkg, home, setOf("com.samsung.android.honeyboard"), onlyHome, onlyUnfolded, unfolded)
+        DockLogic.visibleAfter(current, pkg, home, setOf("com.whatsapp", "com.android.settings"), onlyHome, onlyUnfolded, unfolded)
 
     @Test fun showsOnHomeHidesInApps() {
         assertTrue(v(false, home))
         assertFalse(v(true, "com.whatsapp"))
     }
 
-    @Test fun transientWindowsKeepState() {
+    @Test fun nonAppWindowsKeepState() {
         assertTrue(v(true, "com.android.systemui"))
         assertFalse(v(false, "com.android.systemui"))
         assertTrue(v(true, "com.samsung.android.honeyboard"))
+        assertTrue(v(true, "com.sec.android.app.launcher"))
+        assertTrue(v(true, "android"))
         assertTrue(v(true, BuildInfo.PACKAGE))
         assertTrue(v(true, null))
+        assertFalse(v(true, "com.android.settings"))
     }
 
     @Test fun options() {

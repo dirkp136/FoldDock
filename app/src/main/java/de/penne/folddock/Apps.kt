@@ -39,7 +39,11 @@ class Apps(private val context: Context) {
         .resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
         ?.activityInfo?.packageName?.takeIf { it != "android" }
 
-    fun keyboards(): Set<String> = runCatching {
-        context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
-    }.getOrDefault(emptySet())
+    /** Packages with a launcher icon, i.e. real apps; keyboards are left out since some have an icon. */
+    fun launchablePackages(): Set<String> {
+        val keyboards = runCatching {
+            context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
+        }.getOrDefault(emptySet())
+        return all().map { it.component.packageName }.toSet() - keyboards
+    }
 }

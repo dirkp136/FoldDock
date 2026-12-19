@@ -2,26 +2,27 @@ package de.penne.folddock
 
 /** Pure decisions of the dock, kept free of Android types for unit tests. */
 object DockLogic {
-    /** Windows that come and go above everything else and must not hide or show the dock. */
-    private val transient = setOf("com.android.systemui", "com.samsung.android.app.cocktailbarservice", BuildInfo.PACKAGE)
-
     /**
-     * New visibility after a window change to [pkg]. Transient windows (status bar, edge panel, the dock
-     * itself) and the keyboard keep the current state.
+     * New visibility after a window change to [pkg]. Only a real app (one with a launcher icon) hides the
+     * dock and only the home app shows it. Everything else keeps the current state: status bar, edge panel,
+     * keyboard, dialogs, and One UI Home, which on Samsung still runs gestures and Recents even when another
+     * launcher is the default and reports window changes while going home.
      */
     fun visibleAfter(
         current: Boolean,
         pkg: String?,
         homePackage: String?,
-        keyboards: Set<String>,
+        launchable: Set<String>,
         onlyHome: Boolean,
         onlyUnfolded: Boolean,
         unfolded: Boolean,
     ): Boolean {
         if (onlyUnfolded && !unfolded) return false
         if (!onlyHome) return true
-        if (pkg == null || pkg in transient || pkg in keyboards) return current
-        return pkg == homePackage
+        if (pkg == null) return current
+        if (pkg == homePackage) return true
+        if (pkg == BuildInfo.PACKAGE) return current
+        return if (pkg in launchable) false else current
     }
 
     /** Unfolded inner display of the Fold: wide enough for tablet layouts. */

@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">FoldDock</string>
     <string name="service_name">FoldDock – Dock am rechten Rand</string>
-    <string name="service_description">Zeigt am rechten Rand ein Dock mit deinen Apps, wenn der Startbildschirm zu sehen ist. Der Dienst erkennt nur, welche App gerade im Vordergrund ist, und liest keine Bildschirminhalte.</string>
+    <string name="service_description">Zeigt am rechten Rand ein Dock mit deinen Apps, wenn der Startbildschirm zu sehen ist. Der Dienst fragt nur ab, welche App gerade im Vordergrund ist. Texte oder andere Bildschirminhalte liest er nicht aus.</string>
 </resources>
